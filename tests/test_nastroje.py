@@ -405,6 +405,19 @@ class TestKontrola(Projekt):
         self.assertEqual(rc, 1)
         self.assertIn("klíč domu piš jako text", out)
 
+    def test_pracovni_poznamky_v_textech_webu(self):
+        self.napln()
+        with open(self.path("data", "archivni_dotazy.md"), "w", encoding="utf-8") as f:
+            f.write("Kopie v `pracovni/kronika/`, na web nedávat.\n<!-- skeny v zdroje/kronika, na web ne -->\n"
+                    "Katalog https://example.cz/data/pracovni/x.json\n")
+        with open(self.path("data", "domy.py"), "a", encoding="utf-8") as f:
+            f.write('D["12"]["note"] = "Podle tools/ocr.py"\n')
+        rc, out = self.kontrola()
+        self.assertIn("archivni_dotazy.md: pracovní poznámka na webu (na web nedávat, pracovni/)", out)
+        self.assertIn("domy.py dům 12: pracovní poznámka na webu (ocr.py, tools/)", out)
+        self.assertNotIn("zdroje/", out)   # v komentáři i v adrese je to v pořádku
+        self.assertNotIn("x.json", out)
+
     def test_prihlaseni_otevreny_a_hosting_zaroven(self):
         self.napln()
         with open(self.path("data", "web.json"), "w", encoding="utf-8") as f:

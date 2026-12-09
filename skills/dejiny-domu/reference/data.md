@@ -164,6 +164,12 @@ Jedno pravidlo pro všechna pole s adresou (`zaznamy.odkaz`, `svazky.json` `url`
 nebo kotva `#…`. Ne `//…` ani `/\…` (prohlížeč obojí čte jako odkaz na cizí server), ne `javascript:` a jiné.
 `menu.navic` ve `web.json` jen `/…`. Hlídá to `kontrola.py` i export (`platnost.chyba_odkazu`, `chyba_adresy_menu`).
 
+## Co jde na web
+Celé, jak jsou: `research_log.md`, `archivni_dotazy.md`, `zajimavosti.md`, `novinky.md`, příběhy a `note` v `domy.py`
+(dům, držitel, obyvatel, událost). Piš je pro čtenáře, bez cest k souborům a nástrojů. Pracovní poznámku (odkud co
+je v `pracovni/`, „na web ne“) dej v markdownu do `<!-- … -->`, v `domy.py` do komentáře `#`. Export je vynechá,
+`kontrola.py` hlásí, co z nich uteklo do textu.
+
 ## Markdown
 - `research_log.md` – tabulka `| # | datum | zdroj | rozsah | hledáno | výsledek | citace |`, i negativní výsledky.
   Řádek přidávej `zapis.py denik "<zdroj>" "<rozsah>" "<hledáno>" "<výsledek>" "<citace>"`: číslo přidělí pod zámkem
@@ -174,7 +180,7 @@ nebo kotva `#…`. Ne `//…` ani `/\…` (prohlížeč obojí čte jako odkaz n
   ukáže jako tlačítko na konci skupiny.
 - `pribeh.md` – „Příběh domu“: frontmatter `title`, `lead` + kapitoly `##` (`pribehy.md`).
 - `pribeh_<slug>.md` – další příběhy → `/pribehy/<slug>/`; frontmatter navíc `poradi`, `obdobi`, `obrazek` (`pribehy.md`).
-- `pametnici.md`, `archivni_dotazy.md` – volný text. Poznámky pro Clauda `<!-- … -->` na web nejdou.
+- `pametnici.md` (na web nejde), `archivni_dotazy.md` – volný text.
 - `novinky.md` – „Co je nového“ (jen na přání, `web.md` → Novinky): nejnovější nahoře, nadpis `## 12. 3. 2026`
   (datum nasazení) a pod ním odrážky s odkazy na nový obsah (`[Příběh mlýna](/pribehy/mlyn/)`). Nadpis, který není
   datum, se na úvod nedostane.

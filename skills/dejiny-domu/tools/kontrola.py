@@ -28,9 +28,33 @@ def jload(name, default):
     return data
 
 
+def bez_komentaru(text):
+    """Bez poznámek <!-- … -->, které export na web nedá."""
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+
 def telo_pribehu(text):
     """Text příběhu bez frontmatteru a komentářů."""
-    return re.sub(r"\A---\n.*?\n---\n", "", re.sub(r"<!--.*?-->", "", text, flags=re.S), flags=re.S)
+    return re.sub(r"\A---\n.*?\n---\n", "", bez_komentaru(text), flags=re.S)
+
+
+# Stopy práce, které čtenáři webu nic neřeknou: cesty projektu, skripty a soubory dat, poznámka „na web ne…“.
+PRACOVNI_STOPA = re.compile(r"(?<![\w/.])(?:pracovni|zdroje|vyrezy|tools|data)/|~/|/home/|\b[\w-]+\.(?:py|json)\b|\bna web ne\w*", re.I)
+
+
+def pracovni_stopy(text):
+    """Pracovní poznámky v textu, který jde na web (mimo <!-- … --> a mimo webové adresy)."""
+    text = re.sub(r"https?://\S+", "", bez_komentaru(text))
+    return sorted({m.group(0) for m in PRACOVNI_STOPA.finditer(text)})
+
+
+def poznamky_domu(D):
+    """(kde, note) všech poznámek domů, držitelů, obyvatel a událostí – na webu se zobrazují."""
+    for cp, d in D.items():
+        yield f"domy.py dům {cp}", d.get("note", "")
+        for pole in ("drzitele", "obyvatele", "udalosti"):
+            for x in d.get(pole, []):
+                yield f"domy.py dům {cp} {pole} {x.get('n') or x.get('rok') or ''}".rstrip(), x.get("note", "")
 
 
 def chyby_poznamek(text):
@@ -260,6 +284,13 @@ def main():
         if bez := odstavce_bez_dokladu(text):
             warn.append(f"{fn}: {len(bez)} odstavců s letopočtem bez poznámky pod čarou nebo odkazu na zápis "
                         f"(„{bez[0][:60]}…“) – doplň doklad, nebo napiš jako domněnku (reference/pribehy.md)")
+    texty_webu = [(fn, open(os.path.join(DATA, fn), encoding="utf-8-sig").read())
+                  for fn in pribehy + ["research_log.md", "archivni_dotazy.md", "zajimavosti.md", "novinky.md"]
+                  if os.path.exists(os.path.join(DATA, fn))]
+    for kde, text in texty_webu + list(poznamky_domu(D)):
+        if stopy := pracovni_stopy(str(text or "")):
+            warn.append(f"{kde}: pracovní poznámka na webu ({', '.join(stopy[:3])}) – čtenáři nepomůže; přepiš ji, nebo dej "
+                        f"do <!-- … --> (v domy.py do komentáře #), reference/data.md")
     if not pribehy:
         hlavni = D.get(str(cfg.get("hlavni_dum", "")), {})
         if len(hlavni.get("drzitele", [])) >= 4:
