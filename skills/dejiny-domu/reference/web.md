@@ -108,6 +108,8 @@ skutečnou adresu vyčti z výstupu (`Preview server running at …`) a před od
    Přihlášení zajišťuje Netlify Edge Function `web/netlify/edge-functions/brana.js` (generuje ji export).
 Další aktualizace = jen `npm run nasadit`. Vlastní doménu lze nastavit v administraci Netlify.
 
+**Pozor:** „Netlify Drop“ (přetažení složky v prohlížeči) neumí Edge Functions → web by byl bez přihlášení. Nepoužívat.
+
 ## Novinky („Co je nového“)
 Než nasadíš **větší změnu na web, který už je nasazený**, a projekt nemá `data/novinky.md` ani `"novinky": false`,
 zeptej se jednou, jestli majitel chce na webu stránku „Co je nového“. Při „ne“ zapiš `"novinky": false` do `web.json`
@@ -119,9 +121,8 @@ zapiš novinku před nasazením:
   dlouhý seznam drobností by v něm schoval to podstatné.
 - Na začátek `data/novinky.md` oddíl `## <datum nasazení d. m. rrrr>` s jednou až třemi odrážkami a odkazy na nový
   obsah (`data.md`); text ukaž uživateli.
-Úvod ukáže nejvýš 3 oddíly z posledních ~3 měsíců (k poslednímu `npm run data`), `/novinky/` je archiv všech.
 
-**Pozor:** „Netlify Drop“ (přetažení složky v prohlížeči) neumí Edge Functions → web by byl bez přihlášení. Nepoužívat.
+Úvod ukáže nejvýš 3 oddíly z posledních ~3 měsíců (k poslednímu `npm run data`), `/novinky/` je archiv všech.
 
 ## Náhled v Claude desktop
 Projekt má `.claude/launch.json` – náhled webu v Claude desktop spustí `npm --prefix web run dev` (port 4321). Data se
