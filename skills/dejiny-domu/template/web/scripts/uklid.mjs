@@ -15,25 +15,22 @@ if (existsSync(dist)) {
   console.log("Smazáno dist/ (sestavený web).");
 }
 
-const slozky = [["img", "vyrezy"], ["zdroje", "zdroje"]];
-const chybi = [];
-for (const [sub, zdroj] of slozky) {
-  const cil = join(web, "public", sub);
-  if (!existsSync(cil) || lstatSync(cil).isSymbolicLink()) continue;
-  for (const f of readdirSync(cil)) {
-    if (f.endsWith(".jpg") && !existsSync(join(projekt, zdroj, f))) chybi.push(`${zdroj}/${f}`);
-  }
-}
+// jen *.jpg, které tam dal export; jiné soubory (vlastní obrázky) zůstanou
+const slozky = [["img", "vyrezy"], ["zdroje", "zdroje"]]
+  .map(([sub, zdroj]) => ({ cil: join(web, "public", sub), zdroj }))
+  .filter(({ cil }) => existsSync(cil) && !lstatSync(cil).isSymbolicLink())
+  .map((s) => ({ ...s, obrazky: readdirSync(s.cil).filter((f) => f.endsWith(".jpg")) }));
+
+const chybi = slozky.flatMap(({ zdroj, obrazky }) =>
+  obrazky.filter((f) => !existsSync(join(projekt, zdroj, f))).map((f) => `${zdroj}/${f}`));
 if (chybi.length) {
   console.log(`Obrázky v public/ nechávám. Obrázky bez originálu: ${chybi.length} (např. ${chybi[0]}). ` +
     "Je připojený disk s obrázky? Když originál opravdu zmizel, pusť nejdřív `npm run data`.");
 } else {
-  // jen *.jpg, které tam dal export; jiné soubory (vlastní obrázky) zůstanou
   let pocet = 0;
-  for (const [sub] of slozky) {
-    const cil = join(web, "public", sub);
-    if (!existsSync(cil) || lstatSync(cil).isSymbolicLink()) continue;
-    for (const f of readdirSync(cil)) if (f.endsWith(".jpg")) { rmSync(join(cil, f), { force: true }); pocet++; }
+  for (const { cil, obrazky } of slozky) {
+    for (const f of obrazky) rmSync(join(cil, f), { force: true });
+    pocet += obrazky.length;
     if (!readdirSync(cil).length) rmdirSync(cil);
   }
   console.log(`Smazané obrázky v public/img a public/zdroje: ${pocet}. \`npm run nahled\` je obnoví.`);
