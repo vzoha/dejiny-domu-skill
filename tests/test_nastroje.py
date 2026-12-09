@@ -1288,6 +1288,16 @@ dnnt.hledej(["text_ocr:Saubernitz", "--od", "1920", "--do", "1945"])
         self.assertIn("False (text_ocr:Saubernitz) AND fedora.model:page AND (datum_begin:[1920 TO 1945] OR rok:[1920 TO 1945])", out)
         self.assertIn("True (text_ocr:Saubernitz) AND model:page AND date_range_start.year:[1920 TO 1945]", out)   # ČDK rok má
 
+    def test_prazdna_odpoved_nk_skonci_hlaskou_ne_vypisem_chyby(self):
+        p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c",
+                            "import sys; sys.path.insert(0, 'tools'); import dnnt\n"
+                            "dnnt.get = lambda url: b''\n"
+                            "sys.argv = ['dnnt.py', 'kontext', 'uuid:a', 'Novák']; dnnt.main()"],
+                           cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("teď neodpovídá (prázdná nebo jiná než JSON odpověď)", p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
+
     def test_bez_neverejnych_stranek_smaze_stary_cteci_list(self):
         os.makedirs(self.path("pracovni", "dnnt"), exist_ok=True)
         with open(self.path("pracovni", "dnnt", "dl14.html"), "w", encoding="utf-8") as f:

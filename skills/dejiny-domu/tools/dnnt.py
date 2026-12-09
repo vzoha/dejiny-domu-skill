@@ -48,8 +48,15 @@ def get(url):
         return r.read()
 
 
+class Nevydava(Exception):
+    """Server odpověděl, ale ne JSONem (prázdná nebo chybová stránka) – stránku teď nevydává."""
+
+
 def solr(params, api=API):
-    return json.loads(get(api + "search?" + urllib.parse.urlencode({"wt": "json", **params})))
+    try:
+        return json.loads(get(api + "search?" + urllib.parse.urlencode({"wt": "json", **params})))
+    except ValueError as e:
+        raise Nevydava("prázdná nebo jiná než JSON odpověď") from e
 
 
 def po_strankach(params, mx, api=API):
@@ -80,7 +87,7 @@ def verejne_jinde(q, mx):
                     continue
                 out.setdefault(stranka_id(x.get("root.title"), x.get("date.str"), x.get("page.number")),
                                (x["pid"], ",".join(x.get("cdk.collection") or []), str(x.get("root.title"))[:80]))
-    except (urllib.error.URLError, TimeoutError) as e:   # dotaz, který NK zvládne, CDK někdy odmítne – výsledky NK nezahazovat
+    except (urllib.error.URLError, TimeoutError, Nevydava) as e:   # dotaz, který NK zvládne, CDK někdy odmítne – výsledky NK nezahazovat
         print(f"POZOR: Česká digitální knihovna neodpověděla ({duvod(e)}) – ostatní knihovny zůstaly NEPROHLEDANÉ: "
               "veřejné kopie neveřejných stránek NK ani nálezy jinde nejsou vyloučené. Zkus to později; "
               "krajské knihovny mimo ČDK hledá kramerius.py … --knihovna vse.", file=sys.stderr)
@@ -332,7 +339,14 @@ def adresa(slozka, ulice, cisla):
 
 
 def main():
-    a = sys.argv[1:]
+    try:
+        prikaz(sys.argv[1:])
+    except (urllib.error.URLError, TimeoutError, Nevydava) as e:   # výpis chyby by uživatel ani Claude nerozluštil
+        sys.exit(f"Server Národní knihovny teď neodpovídá ({duvod(e)}) – zkus to později. "
+                 "U ocr zůstanou stažené stránky, další běh je přeskočí.")
+
+
+def prikaz(a):
     if not a:
         sys.exit(__doc__)
     c, a = a[0], a[1:]
