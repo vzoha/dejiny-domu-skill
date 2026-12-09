@@ -233,11 +233,21 @@ def main():
         warn.append(f"web.json: pojmy.{vyplnene[0]} je vyplněné, pojmy.{chybi} ne – web bude míchat tvary; vyplň oba")
 
     # Obyvatelé posledních ~100 let jsou možná žijící nebo jejich děti ano – soukromí (reference/soukromi.md).
-    hranice = datetime.date.today().year - 100
+    rok = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
+    dnes = datetime.date.today().year
+    hranice = dnes - 100
+
+    def rok_faktu(fakta, znak):
+        return next((int(m.group(1)) for x in fakta if x.strip().startswith(znak) and (m := rok.search(x))), None)
+
     for cp, d in D.items():
         for o in d.get("obyvatele", []):
-            roky = [int(y) for y in re.findall(r"\b(1[89]\d\d|20\d\d)\b", o.get("y", "") + " " + " ".join(o.get("f", [])))]
-            if roky and min(roky) >= hranice and o.get("f"):
+            fakta = o.get("f", [])
+            narozen, zemrel = rok_faktu(fakta, "*"), rok_faktu(fakta, "†")
+            if narozen is None and zemrel is not None and zemrel <= dnes - 30:
+                continue   # zemřel(a), úmrtní zápis je po 30 letech veřejný (reference/matriky.md); y bez „*“ nemusí být narození
+            roky = [narozen] if narozen else [int(y) for y in rok.findall(o.get("y", "") + " " + " ".join(fakta))]
+            if roky and min(roky) >= hranice and fakta:
                 warn.append(f"SOUKROMÍ (dům {cp}, {o.get('n')}): narozen(a) po {hranice} a má podrobnosti – "
                             f"žijící lidé jen se souhlasem (reference/soukromi.md)")
 

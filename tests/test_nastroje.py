@@ -412,6 +412,17 @@ class TestKontrola(Projekt):
         rc, out = self.kontrola()
         self.assertIn("SOUKROMÍ", out)
 
+    def test_soukromi_zemreli_a_rok_narozeni(self):
+        self.napln()
+        with open(self.path("data", "domy.py"), "a", encoding="utf-8") as f:
+            f.write('D["12"]["obyvatele"] += [dict(n="Jan Starý", y="1926–1932", f=["† 1932 Horní Lhota 12"], st="doc"),\n'
+                    '    dict(n="Karel Mladý", y="1950–2001", f=["* 1890", "† 1961"], st="doc"),\n'
+                    '    dict(n="Petr Nedávný", y="1940–1999", f=["† 2010"], st="doc")]\n')
+        rc, out = self.kontrola()
+        self.assertNotIn("SOUKROMÍ (dům 12, Jan Starý)", out)
+        self.assertNotIn("SOUKROMÍ (dům 12, Karel Mladý)", out)
+        self.assertIn("SOUKROMÍ (dům 12, Petr Nedávný)", out)
+
     def test_nebezpecny_odkaz_mista(self):
         with open(self.path("data", "mista.json"), "w", encoding="utf-8") as f:
             json.dump({"Kaple": {"lat": 49.4, "lon": 15.2, "odkaz": "javascript:void(0)"},
