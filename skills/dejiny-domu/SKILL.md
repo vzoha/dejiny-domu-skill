@@ -208,14 +208,15 @@ trénink modelů (ClaudeBot, GPTBot) se tě netýká. V prohlížeči platí tot
   `201` = přestaň a řekni uživateli, co a kam se zapsalo, ať může správci napsat.
 
 ### Pomocníci (subagenti) – šetrně
-Na velké kolo (matrika 1784–1850 pro čp. 12, sčítání 1857–1921) můžeš pustit 2–4 pomocníky.
-Pomocník, který čte **rukopis** (matriky, gruntovní a pozemkové knihy, sčítací archy, cokoli v kurentu), běží na Opusu (`model: "opus"`), ostatní (tisk, OCR, portály) na Sonnetu
-(`model: "sonnet"`); Opus je dražší, u rukopisů se vyplatí (`reference/pomocnici.md`). Na model se uživatele
-neptej; když chce jiný, vyhov mu. Pomocníci píšou jen do `pracovni/pom_<úkol>/`,
-**do `data/` nikdy** – do zadání napiš i „nespouštěj příkazy `… svazek` ani jiné, které zapisují do `data/`“. Jejich čtení **vždy ověř sám na snímku** (`tools/overit.py`), místa s „?“ přednostně, než ho zapíšeš jako `doc`.
-V zadání chtěj u každého prošlého snímku, co na něm skutečně přečetli (rok, číslo domu, první jméno), a které z rozsahu nečetli.
-Velké kolo uživateli předem popiš a nech si ho schválit (kredity).
-Pomocníci na **stejném portálu** se o limit dělí (1 dotaz za 2 s pro všechny). Rozděl je po portálech nebo po stažených snímcích.
+Na velké kolo (matrika 1784–1850 pro čp. 12, sčítání 1857–1921) můžeš pustit 2–4 pomocníky. Pomocník, který čte
+**rukopis** (matriky, gruntovní a pozemkové knihy, sčítací archy, cokoli v kurentu), běží na Opusu (`model: "opus"`),
+ostatní (tisk, OCR, portály) na Sonnetu (`model: "sonnet"`); Opus je dražší, u rukopisů se vyplatí
+(`reference/pomocnici.md`). Na model se uživatele neptej; když chce jiný, vyhov mu. Pomocníci píšou jen do
+`pracovni/pom_<úkol>/`, **do `data/` nikdy** – do zadání napiš i „nespouštěj příkazy `… svazek` ani jiné, které zapisují
+do `data/`“. Jejich čtení **vždy ověř sám na snímku** (`tools/overit.py`), místa s „?“ přednostně, než ho zapíšeš jako
+`doc`. V zadání chtěj u každého prošlého snímku, co na něm skutečně přečetli (rok, číslo domu, první jméno), a které z
+rozsahu nečetli. Velké kolo uživateli předem popiš a nech si ho schválit (kredity). Pomocníci na **stejném portálu** se
+o limit dělí (1 dotaz za 2 s pro všechny). Rozděl je po portálech nebo po stažených snímcích.
 
 ### Kdy přestat
 U domu: když se dostaneš před založení gruntu nebo před nejstarší gruntovní knihu (obvykle 16.–17. století).
