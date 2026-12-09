@@ -15,7 +15,7 @@ if not os.path.exists(os.path.join(ROOT, "data", "STAV.md")):   # spuštěno ze 
              f"Spusť projektovou kopii z kořene projektu: python3 -I tools/{os.path.basename(__file__)} …")
 DATA = os.path.join(ROOT, "data")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from platnost import bez_brany, chyba_adresy_menu, chyba_odkazu, chyba_odpovedi, chyby_vyhrad, chyba_polohy, chyba_vyrezu, chyby_adres_domu, chyby_cisel_domu, cislo_domu, nemozna_data, obracene_rozpeti, obraceny_interval, proc_neprolinat, skupiny_map  # noqa: E402
+from platnost import bez_brany, chyba_adresy_menu, chyba_odkazu, chyba_odpovedi, chyby_vyhrad, chyba_polohy, chyba_vyrezu, chyby_adres_domu, chyby_cisel_domu, cislo_domu, nemozna_data, obracene_rozpeti, obraceny_interval, otevreny_web, pristup_nerozhodnuty, proc_neprolinat, skupiny_map  # noqa: E402
 from platnost import nacti_domy, nacti_json  # noqa: E402
 STAVY = ("doc", "lit", "prob", "fam", "unk")
 DRUHY = set("NOZISGKMCLJ")
@@ -205,7 +205,9 @@ def main():
     cfg = jload("web.json", {})
     if c := chyba_odpovedi(cfg.get("prihlaseni")):
         err.append(f"web.json: {c}")
-    elif not (cfg.get("prihlaseni") or {}).get("odpoved") and not (cfg.get("prihlaseni") or {}).get("otevreny"):
+    elif (login := cfg.get("prihlaseni") or {}).get("otevreny") and login.get("hosting"):
+        err.append("web.json: prihlaseni má otevreny i hosting – web je buď otevřený, nebo za heslem hostingu")
+    elif pristup_nerozhodnuty(login):
         warn.append("web.json: není nastavená odpověď na přihlašovací otázku – nasazení webu skončí chybou")
     if cfg.get("hlavni_dum") and str(cfg["hlavni_dum"]) not in D:
         err.append(f"web.json: hlavni_dum '{cfg['hlavni_dum']}' není v domy.py")
@@ -270,7 +272,7 @@ def main():
     for host, duvod in odmitnute:
         warn.append(f"data/podminky_projekt.json: {host} se nepoužije – {duvod}")
     root = os.path.dirname(DATA)
-    otevreny = bool((cfg.get("prihlaseni") or {}).get("otevreny"))
+    otevreny = otevreny_web(cfg.get("prihlaseni"))
     vd = os.path.join(root, "vyrezy")
     bez_souhlasu = {}   # zpráva (archiv a důvod) → obrázky; po archivech, ať stovky snímků z jednoho archivu nejsou stovky řádků
     for fn in sorted(os.listdir(vd)) if os.path.isdir(vd) else []:

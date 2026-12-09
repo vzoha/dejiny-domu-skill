@@ -147,7 +147,7 @@ Volitelně (galerie na stránkách příběhů, domu a obce):
   obce“); `url` – odkaz na původní zdroj; `licence` – za jakých podmínek smí na web („CC BY 4.0“, „volné dílo“,
   „se souhlasem rodiny Novákových“); `licence_url` – odkaz na znění licence. Odkaz podle oddílu „Adresy odkazů“
   (jinak ho export vynechá a `kontrola.py` ho vypíše).
-- `verejne` – smí fotka na web bez přihlášení (`prihlaseni.otevreny`, nebo prázdná `prihlaseni.odpoved`)?
+- `verejne` – smí fotka na web bez přihlášení (`prihlaseni.otevreny`, nebo prázdná `prihlaseni.odpoved` bez `hosting`)?
   `true` ano, `false` ne: na webu za přihlášením zůstane, na otevřený web ji export nedá – ani jako úvodní foto,
   obrázek příběhu nebo u zápisu či mapy se stejným klíčem (velikost písmen klíče nerozhoduje). Bez pole se fotka
   ukáže jako dosud; `kontrola.py` u webu bez přihlášení vypíše fotky bez `verejne`, ať u každé rozhodnete. Licence

@@ -21,10 +21,26 @@ def norm_answer(text):
     return re.sub(r"[^a-z0-9]", "", t)
 
 
+def _prihlaseni(prihlaseni):
+    return prihlaseni if isinstance(prihlaseni, dict) else {}
+
+
+def otevreny_web(prihlaseni):
+    """Výslovně otevřený web (prihlaseni.otevreny), který nechrání ani heslo na hostingu."""
+    p = _prihlaseni(prihlaseni)
+    return bool(p.get("otevreny")) and not p.get("hosting")
+
+
+def pristup_nerozhodnuty(prihlaseni):
+    """Ani odpověď, ani otevreny, ani heslo na hostingu – nasazení by vystavilo web komukoli bez rozhodnutí."""
+    p = _prihlaseni(prihlaseni)
+    return not norm_answer(p.get("odpoved", "")) and not p.get("otevreny") and not p.get("hosting")
+
+
 def bez_brany(prihlaseni):
-    """Web bez přihlašovací brány: výslovně otevřený, nebo bez odpovědi (export pak bránu vypne)."""
-    p = prihlaseni if isinstance(prihlaseni, dict) else {}
-    return bool(p.get("otevreny")) or not norm_answer(p.get("odpoved", ""))
+    """Web, který uvidí kdokoli: výslovně otevřený, nebo bez odpovědi (export pak bránu vypne) a bez hesla na hostingu."""
+    p = _prihlaseni(prihlaseni)
+    return not p.get("hosting") and (bool(p.get("otevreny")) or not norm_answer(p.get("odpoved", "")))
 
 
 def neverejne_fotky(dokumenty):

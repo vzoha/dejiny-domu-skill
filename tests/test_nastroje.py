@@ -405,6 +405,14 @@ class TestKontrola(Projekt):
         self.assertEqual(rc, 1)
         self.assertIn("klíč domu piš jako text", out)
 
+    def test_prihlaseni_otevreny_a_hosting_zaroven(self):
+        self.napln()
+        with open(self.path("data", "web.json"), "w", encoding="utf-8") as f:
+            json.dump({"prihlaseni": {"otevreny": True, "hosting": True}}, f)
+        rc, out = self.kontrola()
+        self.assertEqual(rc, 1)
+        self.assertIn("otevreny i hosting", out)
+
     def test_soukromi_zijici_lide(self):
         self.napln()
         with open(self.path("data", "domy.py"), "a", encoding="utf-8") as f:
@@ -721,9 +729,10 @@ class TestExport(Projekt):
     def test_otevreny_web_bez_snimku_ktere_archiv_nedovoli(self):
         self.napln()   # zápis ze SOA Třeboň: zveřejnit snímek jen se souhlasem
         klic = ZAZNAM["klic"]
-        for otevreny, zverejnen in ((False, True), (True, False)):
+        # heslo na hostingu (bez odpovědi) je neveřejný web jako přihlašovací otázka
+        for prihlaseni, zverejnen in (({"odpoved": "lipa"}, True), ({"hosting": True}, True), ({"otevreny": True}, False)):
             with open(self.path("data", "web.json"), "w", encoding="utf-8") as f:
-                json.dump({"prihlaseni": {"otevreny": True} if otevreny else {"odpoved": "lipa"}}, f)
+                json.dump({"prihlaseni": prihlaseni}, f)
             rc, out = self.export("--nasazeni")
             self.assertEqual(rc, 0, out)
             zapis = next(r for r in self.site()["records"] if r["key"] == klic)
@@ -892,7 +901,7 @@ class TestExport(Projekt):
         with open(self.path("data", "pribeh_mlyn.md"), "w", encoding="utf-8") as f:
             f.write("---\ntitle: Mlýn\nobrazek: lhota_soukroma\n---\nText.\n")
         # za přihlášením je; pak otevřený a bez odpovědi zmizí všude – i soubor z předchozího exportu a úvodní foto
-        for prihlaseni, videt in (({"odpoved": "lipa"}, True), ({"otevreny": True}, False), ({}, False)):
+        for prihlaseni, videt in (({"odpoved": "lipa"}, True), ({"hosting": True}, True), ({"otevreny": True}, False), ({}, False)):
             with self.subTest(prihlaseni=prihlaseni):
                 self.web(prihlaseni=prihlaseni, uvod={"foto": "lhota_soukroma"})
                 rc, out = self.export()

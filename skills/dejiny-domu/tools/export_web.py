@@ -14,7 +14,7 @@ for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
-from platnost import bez_brany, chyba_adresy_menu, chyba_odkazu, chyba_odpovedi, chyba_polohy, chyba_vyrezu, chyby_adres_domu, cislo_domu, neverejne_fotky, rozmery_obrazku, norm_answer, proc_neprolinat, skupiny_map, slugify, vyhrady  # noqa: E402
+from platnost import bez_brany, chyba_adresy_menu, chyba_odkazu, chyba_odpovedi, chyba_polohy, chyba_vyrezu, chyby_adres_domu, cislo_domu, neverejne_fotky, otevreny_web, pristup_nerozhodnuty, rozmery_obrazku, norm_answer, proc_neprolinat, skupiny_map, slugify, vyhrady  # noqa: E402
 from platnost import DATUM, nacti_domy, nacti_json  # noqa: E402
 ROOT = os.path.dirname(TOOLS)
 if not os.path.exists(os.path.join(ROOT, "data", "STAV.md")):   # spuštěno ze složky skillu: data projektu tam nejsou, zápis by šel do skillu
@@ -86,7 +86,7 @@ def load_houses():
 
 def neverejne_obrazky(cfg):
     """Otevřený web: obrázky, které archiv bez souhlasu nedovoluje zveřejnit (podminky.py). Na webu jen přepis a odkaz."""
-    if not (cfg.get("prihlaseni") or {}).get("otevreny") or not os.path.isdir(VYREZY):
+    if not otevreny_web(cfg.get("prihlaseni")) or not os.path.isdir(VYREZY):
         return set()
     import podminky
     return {fn[:-4] for fn in os.listdir(VYREZY)
@@ -351,9 +351,10 @@ def main():
     login = cfg.get("prihlaseni") or {}
     if c := chyba_odpovedi(login):
         sys.exit(f"CHYBA: data/web.json: {c}.")
-    if "--nasazeni" in sys.argv and not norm_answer(login.get("odpoved", "")) and not login.get("otevreny"):
+    if "--nasazeni" in sys.argv and pristup_nerozhodnuty(login):
         sys.exit("CHYBA: v data/web.json není odpověď na přihlašovací otázku – web by byl otevřený komukoli.\n"
-                 "Nastavte prihlaseni.odpoved, nebo (jen když to opravdu chcete) prihlaseni.otevreny: true.")
+                 "Nastavte prihlaseni.odpoved, prihlaseni.hosting: true (heslo nastavené na hostingu), "
+                 "nebo (jen když to opravdu chcete) prihlaseni.otevreny: true.")
     skryte = neverejne_obrazky(cfg)
     if skryte:
         print(f"Otevřený web: {len(skryte)} obrázků archiv bez souhlasu nedovoluje zveřejnit, na webu bude jen přepis "

@@ -52,7 +52,7 @@ skutečnou adresu vyčti z výstupu (`Preview server running at …`) a před od
   samotná odpověď je jen v `data/web.json` projektu (na web se nedostane). Musí mít aspoň jedno písmeno a–z nebo číslici
   (jiná písma než latinka se odstraní – kontrola i export to hlídají). Krátkou nebo běžnou odpověď (jméno, obec) ale jde z otisku uhádnout zkoušením,
   proto ať ji uživatel nepoužívá jako heslo jinde. Bez odpovědi nasazení (`npm run nasadit`, `deploy-caprover`)
-  skončí chybou; otevřený web jen výslovně přes `"otevreny": true` v `prihlaseni`.
+  skončí chybou; otevřený web jen výslovně přes `"otevreny": true` v `prihlaseni`, heslo na hostingu přes `"hosting": true`.
   Je to lehká ochrana proti náhodným návštěvníkům, ne bankovní zabezpečení – citlivé věci na web nepatří.
 - `uvod.foto` = klíč obrázku ve `vyrezy/` (ulož přes `vyrez.py`).
 - `hlavni_dum`: čp. hlavního domu (úvodní stránka ho ukáže s časovou osou); bez něj první dům. U projektu celé vsi
@@ -110,6 +110,13 @@ skutečnou adresu vyčti z výstupu (`Preview server running at …`) a před od
 Další aktualizace = jen `npm run nasadit`. Vlastní doménu lze nastavit v administraci Netlify.
 
 **Pozor:** „Netlify Drop“ (přetažení složky v prohlížeči) neumí Edge Functions → web by byl bez přihlášení. Nepoužívat.
+
+## Vlastní webhosting (FTP)
+Má-li uživatel běžný webhosting a chce ho použít: `cd web && npm run data -- --nasazeni && npm run build`, pak obsah
+`web/dist/` nahraje přes FTP (WinSCP, Total Commander). Přihlašovací otázka tam nefunguje (je to Netlify Edge Function),
+proto heslo nastaví uživatel v administraci hostingu (zaheslování adresáře) a do `web.json` dej
+`"prihlaseni": {"hosting": true}`. Export a kontrola pak web berou jako neveřejný. Ověř v anonymním okně, že se ptá
+na heslo. Bez hesla je web otevřený komukoli: pak `"otevreny": true` a pravidla otevřeného webu.
 
 ## Novinky („Co je nového“)
 Než nasadíš **větší změnu na web, který už je nasazený**, a projekt nemá `data/novinky.md` ani `"novinky": false`,
