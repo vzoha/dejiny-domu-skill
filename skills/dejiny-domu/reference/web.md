@@ -82,7 +82,9 @@ skutečnou adresu vyčti z výstupu (`Preview server running at …`) a před od
   na místech `uvod`, `uvod-dum`, `dum` (prop `dum`), `pribeh` (prop `slug`), `paticka` a `konec` a podle propu
   `misto` sám rozhodne, kde něco ukáže (`{Astro.props.misto === 'paticka' && <> · <a href="…">…</a></>}`).
   Aktualizace skillu nepřepíše soubory navíc ve `web/src/` – vlastní stránky (`web/src/pages/<název>.astro`) ani
-  složku `doplnky/`; úpravy šablon webu ano (stará verze jde do zálohy).
+  složku `doplnky/`. Úpravy souborů šablony v projektu s gitem sloučí s novou šablonou a smazané nevrátí (stará
+  verze jde do zálohy); konflikty vypíše a v souboru je označí `<<<<<<<`/`>>>>>>>`, vyřeš je před sestavením webu.
+  Bez gitu (nebo poprvé po zavedení slučování) soubor šablony přepíše a úpravu je třeba převzít ze zálohy.
 - **Vlastní stránka v menu:** `menu.navic` ve `web.json`, např. `[{"url": "/sousede/", "nazev": "Sousedé",
   "skupina": 1}]` (skupina 1–3 zleva, položka jde na konec skupiny). Adresa jen `/…` (stránka tohoto webu);
   jinou export odmítne. Data si stránka načte sama, např.

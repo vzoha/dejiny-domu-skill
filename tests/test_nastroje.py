@@ -1822,6 +1822,7 @@ class TestNovyProjekt(Projekt):
         self.assertTrue(os.path.isfile(self.path("web", ".npmrc")))
         self.assertFalse(os.path.lexists(self.path("web", "package.sablona.json")))
         self.assertFalse(os.path.lexists(self.path("web", "npmrc.sablona")))
+        self.bez_minule_sablony()
         with open(self.path("web", "package.json"), "a", encoding="utf-8") as f:
             f.write("\n")   # starší verze v projektu → aktualizace ji zazálohuje pod jménem package.json
         p = self.aktualizuj()
@@ -1841,6 +1842,7 @@ class TestNovyProjekt(Projekt):
         p = self.nastroj("zapis.py", "web", "menu", "-", vstup='{"navic": [{"url": "/sousede/", "nazev": "Sousedé", "skupina": 1}]}')
         self.assertEqual(p.returncode, 0, p.stderr)
         web = self.text("data", "web.json")
+        self.bez_minule_sablony()
         with open(self.path("web", "src", "layouts", "Base.astro"), "a", encoding="utf-8") as f:
             f.write("<!-- starší verze -->\n")   # starší projekt: šablona se od skillu liší
         p = self.aktualizuj()
@@ -1861,6 +1863,84 @@ class TestNovyProjekt(Projekt):
         p = self.aktualizuj()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertNotIn("Nástroje aktualizovány", p.stdout)
+
+    def bez_minule_sablony(self):
+        """Projekt z doby před pamatováním šablony (nebo bez gitu): aktualizace přepisuje se zálohou."""
+        subprocess.run(["git", "-C", self.root, "update-ref", "-d", "refs/dejiny-domu/sablona"], check=True)
+
+    def minula_sablona(self, rel, obsah):
+        """Předstíraná starší šablona: soubor rel (ve web/) měl v minulé aktualizaci obsah `obsah`."""
+        sys.path.insert(0, os.path.join(SKILL, "tools"))
+        try:
+            import novy_projekt
+        finally:
+            sys.path.pop(0)
+        soubory = {r: novy_projekt.precti(f) for r, f in novy_projekt.soubory_sablony(os.path.join(SKILL, "template", "web")).items()}
+        soubory[rel] = obsah.encode("utf-8")
+        novy_projekt.uloz_sablonu(self.root, soubory)
+
+    def sablona(self, *cesta):
+        with open(os.path.join(SKILL, "template", "web", *cesta), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def zapis_soubor(self, cesta, obsah):
+        with open(self.path(*cesta), "w", encoding="utf-8", newline="") as f:
+            f.write(obsah)
+
+    def test_novy_projekt_ma_git_a_ulozenou_sablonu(self):
+        p = subprocess.run(["git", "-C", self.root, "ls-tree", "-r", "--name-only", "refs/dejiny-domu/sablona"],
+                           capture_output=True, text=True, check=True)
+        self.assertIn("src/layouts/Base.astro", p.stdout.split())
+        self.assertIn("package.json", p.stdout.split())
+
+    def test_aktualizace_slouci_upravu_se_zmenou_sablony(self):
+        nova = self.sablona("src", "pages", "404.astro")
+        radky = nova.split("\n")
+        stara = "\n".join(radky[:-2] + ["<!-- stará šablona -->"] + radky[-2:])   # šablona od minula ubrala řádek
+        self.minula_sablona("src/pages/404.astro", stara)
+        self.zapis_soubor(("web", "src", "pages", "404.astro"), "<!-- vlastní úprava -->\n" + stara)
+        p = self.aktualizuj()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Vaše úpravy sloučeny s novou šablonou (1 souborů)", p.stdout)
+        self.assertEqual(self.text("web", "src", "pages", "404.astro"), "<!-- vlastní úprava -->\n" + nova)
+        zaloha = [d for d in os.listdir(self.path("pracovni")) if d.startswith("zaloha_web_")][0]
+        self.assertIn("vlastní úprava", self.text("pracovni", zaloha, "src", "pages", "404.astro"))
+
+    def test_aktualizace_konflikt_ponecha_obe_verze(self):
+        nova = self.sablona("src", "pages", "404.astro")
+        prvni, zbytek = nova.split("\n", 1)
+        self.minula_sablona("src/pages/404.astro", "<!-- stará šablona -->\n" + zbytek)
+        self.zapis_soubor(("web", "src", "pages", "404.astro"), "<!-- vlastní úprava -->\n" + zbytek)
+        p = self.aktualizuj()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("POZOR – konflikt", p.stdout)
+        text = self.text("web", "src", "pages", "404.astro")
+        self.assertIn("<<<<<<< vaše úprava\n<!-- vlastní úprava -->", text)
+        self.assertIn(prvni + "\n>>>>>>> nová šablona", text)
+
+    def test_aktualizace_nevrati_smazany_soubor(self):
+        os.remove(self.path("web", "src", "pages", "hledame.astro"))
+        p = self.aktualizuj()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("nevráceny", p.stdout)
+        self.assertFalse(os.path.exists(self.path("web", "src", "pages", "hledame.astro")))
+
+    def test_aktualizace_upravu_bez_zmeny_sablony_necha(self):
+        self.zapis_soubor(("web", "src", "pages", "404.astro"), "<!-- jen moje -->\n")
+        p = self.aktualizuj()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("web/", p.stdout)
+        self.assertEqual(self.text("web", "src", "pages", "404.astro"), "<!-- jen moje -->\n")
+
+    def test_aktualizace_neupraveny_soubor_prepise(self):
+        stara = "<!-- stará šablona -->\n"
+        self.minula_sablona("src/pages/404.astro", stara)
+        self.zapis_soubor(("web", "src", "pages", "404.astro"), stara)
+        p = self.aktualizuj()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("Web aktualizován na novou šablonu (1 souborů)", p.stdout)
+        self.assertNotIn("převezměte úpravy ze zálohy", p.stdout)
+        self.assertEqual(self.text("web", "src", "pages", "404.astro"), self.sablona("src", "pages", "404.astro"))
 
     def aktualizuj(self, cil=None):
         return subprocess.run([sys.executable, "-I", os.path.join(SKILL, "tools", "novy_projekt.py"), cil or self.root],
