@@ -7,7 +7,7 @@ web/nginx.conf a web/netlify/edge-functions/brana.js.
 
 Spouští se z web/ příkazem `npm run data` (nebo přímo `python3 -I tools/export_web.py`, na Windows `python -I -X utf8 …`).
 """
-import hashlib, html, json, os, re, shutil, subprocess, sys
+import datetime, hashlib, html, json, os, re, shutil, subprocess, sys
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -15,7 +15,7 @@ for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
 from platnost import bez_brany, chyba_odkazu, chyba_odpovedi, chyba_polohy, chyba_vyrezu, chyby_adres_domu, cislo_domu, neverejne_fotky, rozmery_obrazku, norm_answer, proc_neprolinat, skupiny_map, slugify, vyhrady  # noqa: E402
-from platnost import nacti_domy, nacti_json  # noqa: E402
+from platnost import DATUM, nacti_domy, nacti_json  # noqa: E402
 ROOT = os.path.dirname(TOOLS)
 if not os.path.exists(os.path.join(ROOT, "data", "STAV.md")):   # spuštěno ze složky skillu: data projektu tam nejsou, zápis by šel do skillu
     sys.exit(f"{os.path.basename(__file__)}: {ROOT} není složka projektu (chybí data/STAV.md). "
@@ -226,10 +226,21 @@ def kopiruj_obrazek(src, dst):
 NOVINKY_NA_UVODU, NOVINKY_DNI = 3, 92
 
 
+def datum_nadpisu(nadpis):
+    """„12. 3. 2026“ → datum; jiný text nebo datum, které v kalendáři není → None."""
+    m = DATUM.fullmatch(nadpis)
+    if not m:
+        return None
+    den, mesic, rok = map(int, m.groups())
+    try:
+        return datetime.date(rok, mesic, den)
+    except ValueError:
+        return None
+
+
 def novinky(cfg):
     """data/novinky.md (## d. m. rrrr + text, nejnovější nahoře) → (celý text, seznam oddílů na úvod, upozornění).
-    Na úvod jdou nejvýš 3 oddíly s datem z posledních 92 dní, v pořadí souboru."""
-    import datetime
+    Na úvod jdou nejvýš NOVINKY_NA_UVODU oddílů s datem z posledních NOVINKY_DNI dní, v pořadí souboru."""
     path = os.path.join(DATA, "novinky.md")
     if cfg.get("novinky") is False or not os.path.exists(path):
         return "", [], []
@@ -240,11 +251,7 @@ def novinky(cfg):
         if not oddil.startswith("## "):
             continue
         nadpis = oddil.splitlines()[0][3:].strip()
-        m = re.fullmatch(r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})", nadpis)
-        try:
-            datum = datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
-        except ValueError:
-            datum = None
+        datum = datum_nadpisu(nadpis)
         if datum is None:
             upozorneni.append(f"nadpis „{nadpis}“ není datum (d. m. rrrr) – na úvod se nedostane")
         elif datum > dnes:
