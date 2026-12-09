@@ -206,9 +206,13 @@
       "jinak": ""
     },
     "www.digitalniknihovna.cz": {
-      "nazev": "Kramerius MZK", "dotazy": false, "obrazky": false, "vyrez": "souhlas",
-      "proc": "volná díla jako PDF ručně, komerční užití nejasné",
-      "jinak": "Uživatel volné dílo stáhne jako PDF do dokumenty/, ty ho přečteš."
+      "nazev": "Kramerius knihovny podle cesty (klient MZK)", "dotazy": false, "obrazky": false, "vyrez": "souhlas",
+      "proc": "klient MZK ukazuje Krameria víc knihoven, sken patří knihovně z první části cesty (/mzk/ MZK, /kkkv/ Krajská knihovna Karlovy Vary…): souhlas žádej u ní, ne u MZK; podmínky jako MZK (ručně, komerční užití nejasné)",
+      "jinak": "Uživatel volné dílo stáhne jako PDF do dokumenty/, ty ho přečteš.",
+      "vyjimky": [
+        {"obsahuje": "digitalniknihovna.cz/mzk/", "nazev": "Kramerius MZK",
+         "proc": "volná díla jako PDF ručně, komerční užití nejasné"}
+      ]
     },
     "mapy.mzk.cz": {
       "nazev": "Mapové sbírky MZK (Kramerius MZK)", "dotazy": false, "obrazky": false, "vyrez": "souhlas",

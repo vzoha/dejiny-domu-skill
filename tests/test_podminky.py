@@ -69,6 +69,12 @@ class PodminkyTest(unittest.TestCase):
         self.assertEqual(podminky.pravidlo("https://ags.cuzk.gov.cz/archiv/")["vyrez"], "ano")
         self.assertEqual(podminky.pravidlo("https://ags.cuzk.gov.cz/archiv/", "Indikační skica")["vyrez"], "souhlas")
 
+    def test_digitalniknihovna_knihovna_podle_cesty(self):   # #76: klient MZK ukazuje i Krameria jiných knihoven
+        self.assertEqual(podminky.pravidlo("https://www.digitalniknihovna.cz/mzk/uuid/uuid:1")["nazev"], "Kramerius MZK")
+        jina = podminky.pravidlo("https://www.digitalniknihovna.cz/kkkv/view/uuid:1")
+        self.assertNotEqual(jina["nazev"], "Kramerius MZK")
+        self.assertEqual((jina["obrazky"], jina["vyrez"]), (False, "souhlas"))
+
     def test_posouzeni_obrazku(self):
         self.data("svazky.json", {})
         self.data("zaznamy.json", [
