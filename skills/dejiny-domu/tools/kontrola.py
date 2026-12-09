@@ -176,8 +176,10 @@ def main():
             warn.append(f"zápis {k}: chybí odkaz na snímek (pole 'odkaz')")
         if z.get("svazek") and not z.get("snimek"):
             warn.append(f"zápis {k}: chybí číslo snímku (pole 'snimek') – bez něj se zápis ve svazku znovu nenajde")
-        if not os.path.exists(os.path.join(ROOT, "vyrezy", k + ".jpg")):
-            warn.append(f"zápis {k}: chybí výřez vyrezy/{k}.jpg")
+        if z.get("bez_obrazku"):   # záměrně bez obrázku (DNNT: stahovat zakázáno) – výřez ani rámeček nechybí
+            pass
+        elif not os.path.exists(os.path.join(ROOT, "vyrezy", k + ".jpg")):
+            warn.append(f"zápis {k}: chybí výřez vyrezy/{k}.jpg (záměrně bez obrázku: pole 'bez_obrazku' s důvodem)")
         elif k not in hl and z.get("druh") != "M":   # mapa: čtené místo ukazuje popis, rámeček je volitelný
             warn.append(f"zápis {k}: chybí rámeček (tools/ramecek.py)")
         if k not in prep and z.get("druh") != "M":   # mapa: stačí 'shrnuti', přepis a překlad nejsou nutné

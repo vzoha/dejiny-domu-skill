@@ -76,6 +76,8 @@ ISSUES = [("Kdy dům dostal číslo 12?", "Otevřené: v matrice 1786 je Novák 
 - `druh`: N křest, O sňatek, Z úmrtí, I rejstřík, S sčítání, G gruntovní / pozemková kniha, K katastr, M mapa,
   C kronika, L literatura, J jiný.
 - U literatury (`L`) je `snimek` strana a `odkaz` odkaz do Krameria / Google Books, výřez = sken strany.
+- `bez_obrazku` (volitelně): důvod, proč zápis záměrně nemá výřez („DNNT – stahovat zakázáno“). Kontrola pak
+  výřez ani rámeček nechce; web i PDF ukážou zápis bez obrázku.
 
 ## `svazky.json`
 `{"trebon_123456": {"archiv": "SOA Třeboň – SOkA Pelhřimov", "portal": "digi.ceskearchivy.cz",
