@@ -70,7 +70,7 @@ DMR5G_CITACE = "ČÚZK, DMR 5G (letecké laserové skenování 2009–2013), CC 
 CENIA_CITACE = ("Historická ortofotomapa © CENIA 2010 a © GEODIS BRNO, spol. s r.o. 2010, Podkladové letecké snímky "
                 "poskytl VGHMÚř Dobruška, © MO ČR 2009")
 GEN = "https://ags.cuzk.gov.cz/arcgis2/rest/services/GenerateToken/Token/GPServer/GenerateToken"
-RUIAN = "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
+RUIAN = "https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
 TOKEN = os.path.join(ROOT, "pracovni", ".cuzk_token")
 
 

@@ -49,7 +49,7 @@ def geocode(q):
     return (round(float(res[0]["lat"]), 5), round(float(res[0]["lon"]), 5), res[0]["display_name"]) if res else None
 
 
-RUIAN = "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
+RUIAN = "https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
 GEOMETRIE = "https://ags.cuzk.gov.cz/arcgis/rest/services/Utilities/Geometry/GeometryServer/project"
 STAVEBNI = 1            # druhcislovanikod: 1 stavební, 2 pozemková parcela
 ZASTAVENA_PLOCHA = 13   # druhpozemkukod „zastavěná plocha a nádvoří“

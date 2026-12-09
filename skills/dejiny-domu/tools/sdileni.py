@@ -291,7 +291,7 @@ def uloz_nastaveni(n):
 
 # ---------- obec domu (places a place_codes knihy v mapě) ----------
 
-RUIAN = "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
+RUIAN = "https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Prohlizeci_sluzba_nad_daty_RUIAN/MapServer"
 
 
 def ruian_q(vrstva, where, pole):

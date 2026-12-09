@@ -50,7 +50,7 @@ const payload = JSON.stringify({ points, center, compact, focus: !!focus, kinds,
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
     // Ortofoto a stabilní katastr ČÚZK (WMS) – přepínač vrstev vpravo nahoře
-    const orto = L.tileLayer.wms('https://ags.cuzk.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer', {
+    const orto = L.tileLayer.wms('https://ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer', {
       layers: '0', format: 'image/png', maxZoom: 20, attribution: '&copy; ČÚZK',
     });
     const katastr = L.tileLayer.wms('https://services.cuzk.cz/wms/wms.asp', {

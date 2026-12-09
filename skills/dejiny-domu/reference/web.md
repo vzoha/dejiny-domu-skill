@@ -144,7 +144,7 @@ takže text při načtení neposkočí; nic se nestahuje z Google Fonts. Rozlož
 Upravuj jen na přání uživatele a po úpravě zkontroluj web na mobilu i počítači.
 
 ## Mapa
-Mapa (`components/HouseMap.astro`) má OpenStreetMap, ortofoto ČÚZK (WMS `ags.cuzk.cz/arcgis1/services/ORTOFOTO`) a dnešní
+Mapa (`components/HouseMap.astro`) má OpenStreetMap, ortofoto ČÚZK (WMS `ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO`) a dnešní
 katastr (WMS `services.cuzk.cz/wms/wms.asp`, vrstva `KN`). Staré mapy jsou obrázky v `mapy.json` (ne georeferencované).
 - Body: domy z `domy.py` (s `lat`/`lon`) a místa z `mista.json` (pole viz `data.md`), barva podle `druh` (`lib/places.js`).
 - Úvodní výřez = domy a místa do 700 m od obce (`OBEC` lat/lon); přepínač **Ves / Okolí** vlevo nahoře (pod +/−) ukáže i vzdálená místa.
