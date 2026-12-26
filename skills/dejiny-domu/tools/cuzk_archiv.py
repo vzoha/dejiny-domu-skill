@@ -25,7 +25,8 @@ Použití (z kořene projektu):
       v mapy.json); u indikačních skic a řad, kde odkaz není ověřený, jen úvodní stránku archivu.
   cuzk_archiv.py mapa <vrstva> "Horní Lhota 12" | lat,lon <vystup.jpg> [polomer_m] [px]
       georeferencovaná (spojená) vrstva kolem místa: pk = pozemkový katastr (~1900–1950, v S-JTSK, sedí na dnešní
-      domy), originalni_mapy, cisarske_otisky, cenia50 = ortofoto CENIA z 50. let (většinou 1952–54, vypíše rok
+      domy), gpp = jiná mapa ze stejné služby, jen někde (zkus, když je pk špatně čitelná), originalni_mapy,
+      cisarske_otisky, cenia50 = ortofoto CENIA z 50. let (většinou 1952–54, vypíše rok
       a citaci; CC BY, smí i do PDF), vm3 = III. vojenské mapování, speciální mapa 1 : 75 000 (CENIA, jen ke čtení –
       do výstupu topografická sekce z `rady`), relief = stínovaný reliéf terénu z leteckého laserového skenování
       (DMR 5G, ČÚZK 2009–2013, CC BY 4.0, smí i do PDF): zaniklé stavby, základy, úvozové cesty, meze, rybníky
@@ -264,6 +265,21 @@ def obalka(bbox):
     return ",".join(f"{v:.1f}" for v in bbox)
 
 
+# Služba spojene_pk jinak kreslí všechny mozaiky přes sebe; gpp je jiná mapa téhož místa a výsledek je nečitelný.
+VRSTVY_PK = {"pk": "4,8,12",   # mozaiky pk, pk_a, pk_c
+             "gpp": "0"}
+
+
+def spojena(vrstva, bbox, px):
+    """JPEG výřezu bbox (S-JTSK) ze spojené vrstvy; pk a gpp jsou dvě mapy v jedné službě, každá se bere zvlášť."""
+    params = {"bbox": obalka(bbox), "bboxSR": 5514, "imageSR": 5514, "size": f"{px},{px}", "format": "jpg", "dpi": 96,
+              "f": "image"}
+    if vrstva in VRSTVY_PK:
+        params["layers"] = f"show:{VRSTVY_PK[vrstva]}"
+    sluzba = "pk" if vrstva in VRSTVY_PK else vrstva
+    return archiv(f"archiv_spojene_{sluzba}/MapServer/export", params, binary=True)
+
+
 def mapa(vrstva, m, out, polomer=150, px=1500):
     px, r = int(px), float(polomer)
     x, y = mista.sjtsk(*mista.stred(m))
@@ -289,9 +305,11 @@ def mapa(vrstva, m, out, polomer=150, px=1500):
         print(f"{out} – světlo od severozápadu; terénní hrany souběžné se světlem nejsou vidět, porovnej s dnešní mapou "
               f"a ortofotem. Citace: {DMR5G_CITACE}")
     else:
-        img = archiv(f"archiv_spojene_{vrstva}/MapServer/export", {
-            "bbox": obalka(bbox), "bboxSR": 5514, "imageSR": 5514,
-            "size": f"{px},{px}", "format": "jpg", "dpi": 96, "f": "image"}, binary=True)
+        img = spojena(vrstva, bbox, px)
+        if vrstva == "pk" and prazdny(img):
+            img = spojena("gpp", bbox, px)
+            if not prazdny(img):
+                print("Pozemkový katastr tu chybí, ukládám vrstvu gpp (jiná mapa ze stejné služby).")
         if prazdny(img):
             print(f"POZOR: vrstva {vrstva} tu je prázdná (bílý obrázek), {out} neukládám. Spojené vrstvy místo "
                   "nepokrývají – ve městech a malých obcích časté. Vezmi samotný list:")

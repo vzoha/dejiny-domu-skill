@@ -1645,6 +1645,23 @@ for n in ("D6-1_Trhove_Sviny_9-1_1953", "B2_a_6C_570-1_1", "BUD286018270A01A"):
             "https://ags.cuzk.gov.cz/archiv/"])
 
 
+class TestCuzkPozemkovyKatastr(Projekt):
+    """cuzk_archiv.py: pk a gpp jsou v jedné službě a nesmí se stáhnout přes sebe."""
+
+    SKRIPT = """
+import sys; sys.path.insert(0, 'tools'); import cuzk_archiv as c
+c.archiv = lambda cesta, params, binary=False: print(cesta.split('/')[0], params.get('layers'))
+for v in ('pk', 'gpp', 'originalni_mapy'):
+    c.spojena(v, (0, 0, 1, 1), 100)
+"""
+
+    def test_kazda_mapa_zvlast(self):
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c", self.SKRIPT], cwd=self.root,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.stdout.splitlines(), [
+            "archiv_spojene_pk show:4,8,12", "archiv_spojene_pk show:0", "archiv_spojene_originalni_mapy None"], r.stderr)
+
+
 class TestCuzkLms(Projekt):
     """cuzk_archiv.py lms --nahled bez sítě: katalog a export snímků jsou podvržené."""
 
