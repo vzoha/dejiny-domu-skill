@@ -240,8 +240,8 @@ BILA = 245         # jas, od kterého je pixel „bílý“
 PRAZDNY_PODIL = .98   # podíl bílých pixelů, od kterého je obrázek prázdný (vrstva místo nepokrývá)
 
 
-def podil_jasu(img, od, do=256):
-    """Podíl pixelů JPEGu s jasem od–do (0–255). Bez knihovny Pillow nebo u ne-obrázku vrátí 0."""
+def podil_jasu(img, od, do=256, jen_stred=False):
+    """Podíl pixelů JPEGu (nebo jeho prostřední čtvrtiny) s jasem od–do (0–255). Bez knihovny Pillow nebo u ne-obrázku vrátí 0."""
     try:
         import io
         from PIL import Image
@@ -251,6 +251,9 @@ def podil_jasu(img, od, do=256):
         sedy = Image.open(io.BytesIO(img)).convert("L")
     except OSError:
         return 0   # není obrázek – save_jpeg vypíše, co server poslal
+    if jen_stred:
+        s, v = sedy.size
+        sedy = sedy.crop((s // 4, v // 4, s * 3 // 4, v * 3 // 4))
     sedy.thumbnail((300, 300))
     hist = sedy.histogram()
     return sum(hist[od:do]) / max(1, sum(hist))
@@ -265,19 +268,28 @@ def obalka(bbox):
     return ",".join(f"{v:.1f}" for v in bbox)
 
 
-# Služba spojene_pk jinak kreslí všechny mozaiky přes sebe; gpp je jiná mapa téhož místa a výsledek je nečitelný.
-VRSTVY_PK = {"pk": "4,8,12",   # mozaiky pk, pk_a, pk_c
-             "gpp": "0"}
+# Služba spojene_pk kreslí všechny mozaiky přes sebe a výsledek je nečitelný, proto se každá stahuje zvlášť.
+MOZAIKY_PK = ("12", "8", "4")   # pk_c, pk_a, pk; pk_c první: pk_a v sobě někde má i pozdější zákresy přes starší stav
+MOZAIKA_GPP = "0"               # jiná mapa téhož místa
+MIN_KRESBY = .005   # podíl tmavších pixelů uprostřed výřezu, od kterého mozaika místo pokrývá
 
 
 def spojena(vrstva, bbox, px):
-    """JPEG výřezu bbox (S-JTSK) ze spojené vrstvy; pk a gpp jsou dvě mapy v jedné službě, každá se bere zvlášť."""
-    params = {"bbox": obalka(bbox), "bboxSR": 5514, "imageSR": 5514, "size": f"{px},{px}", "format": "jpg", "dpi": 96,
-              "f": "image"}
-    if vrstva in VRSTVY_PK:
-        params["layers"] = f"show:{VRSTVY_PK[vrstva]}"
-    sluzba = "pk" if vrstva in VRSTVY_PK else vrstva
-    return archiv(f"archiv_spojene_{sluzba}/MapServer/export", params, binary=True)
+    """JPEG výřezu bbox (S-JTSK) ze spojené vrstvy; u pk první mozaika, která má kresbu uprostřed výřezu."""
+    def export_vrstvy(sluzba, **navic):
+        return archiv(f"archiv_spojene_{sluzba}/MapServer/export", {
+            "bbox": obalka(bbox), "bboxSR": 5514, "imageSR": 5514, "size": f"{px},{px}", "format": "jpg", "dpi": 96,
+            "f": "image", **navic}, binary=True)
+
+    if vrstva == "gpp":
+        return export_vrstvy("pk", layers=f"show:{MOZAIKA_GPP}")
+    if vrstva != "pk":
+        return export_vrstvy(vrstva)
+    for mozaika in MOZAIKY_PK:
+        img = export_vrstvy("pk", layers=f"show:{mozaika}")
+        if podil_jasu(img, 0, BILA, jen_stred=True) >= MIN_KRESBY:
+            return img
+    return export_vrstvy("pk", layers=f"show:{','.join(MOZAIKY_PK)}")   # kresba jen u kraje, nebo chybí Pillow
 
 
 def mapa(vrstva, m, out, polomer=150, px=1500):
