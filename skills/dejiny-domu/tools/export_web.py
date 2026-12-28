@@ -3,11 +3,12 @@
 Čte data/domy.py, data/zaznamy.json, data/svazky.json, data/prepisy.json, data/zvyrazneni.json,
 data/mapy.json, data/mista.json, data/web.json, data/dokumenty.json a markdownové poznámky. Zapisuje
 web/src/data/site.json, web/src/generated/*, web/public/{img,zdroje}, web/public/prihlaseni.html,
-web/nginx.conf a web/netlify/edge-functions/brana.js.
+web/nginx.conf a web/netlify/edge-functions/brana.js. Mimo projekt: keš obrázků s rámečky (kes_obrazku.py,
+reference/web.md).
 
 Spouští se z web/ příkazem `npm run data` (nebo přímo `python3 -I tools/export_web.py`, na Windows `python -I -X utf8 …`).
 """
-import datetime, hashlib, html, json, os, re, shutil, subprocess, sys
+import datetime, hashlib, html, inspect, json, os, re, shutil, subprocess, sys, tempfile
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -24,6 +25,7 @@ DATA = os.path.join(ROOT, "data")
 WEB = os.path.join(ROOT, "web")
 VYREZY = os.path.join(ROOT, "vyrezy")      # výřezy zápisů, map a dokumentů (asi 1800 px) – zobrazují se na webu
 ZDROJE = os.path.join(ROOT, "zdroje")      # tytéž výřezy v plném rozlišení (proklik)
+import kes_obrazku  # noqa: E402
 
 STATUS = {"doc": "doloženo pramenem", "lit": "z literatury", "prob": "pravděpodobné", "fam": "od pamětníků",
           "unk": "neznámé"}
@@ -193,6 +195,39 @@ def draw_boxes(src, dst, boxes, small):
     for x0, y0, x1, y1 in boxes:
         cmd += ["-draw", f"rectangle {x0 * W:.0f},{y0 * H:.0f},{x1 * W:.0f},{y1 * H:.0f}"]
     subprocess.run(cmd + ["-quality", "90", dst], check=True)
+    return True
+
+
+def nakresli(kes, src, dst, boxes, small):
+    """draw_boxes přes keš podle obsahu (kes_obrazku.py). Klíč, kreslení i uložená položka stojí na týchž bajtech
+    vstupů, i když někdo výřez během exportu přepíše; bez keše přesně draw_boxes."""
+    k = kes.ziskej() if os.path.exists(small) else None
+    if k is None:
+        return draw_boxes(src, dst, boxes, small)
+    with open(src, "rb") as f:
+        b_src = f.read()
+    with open(small, "rb") as f:
+        b_small = f.read()
+    klic = k.klic(b_src, b_small, boxes)
+    if k.vydej(klic, dst):
+        return True
+    tmp = tempfile.mkdtemp(prefix="dejiny-ramecky-")
+    try:
+        s, m, o = (os.path.join(tmp, j) for j in ("src.jpg", "small.jpg", "vystup.jpg"))   # .jpg: magick volí formát podle přípony
+        for cesta, data in ((s, b_src), (m, b_small)):
+            with open(cesta, "wb") as f:
+                f.write(data)
+        if not draw_boxes(s, o, boxes, m):
+            return False
+        with open(o, "rb") as f:
+            obsah = f.read()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    k.uloz(klic, obsah)
+    if os.path.lexists(dst):
+        os.remove(dst)
+    with open(dst, "wb") as f:
+        f.write(obsah)
     return True
 
 
@@ -503,6 +538,8 @@ def main():
     gated = login_files(cfg)
 
     copied = removed = 0
+    kod = hashlib.sha256("".join(inspect.getsource(f) for f in (draw_boxes, size, magick_bin)).encode()).hexdigest()
+    kes = kes_obrazku.Kes((ROOT, WEB), magick_bin, kod)
     zv = os.path.join(DATA, "zvyrazneni.json")
     hl_mtime = os.path.getmtime(zv) if os.path.exists(zv) else 0
     images = list(recs) + [d["img"] for d in docs_cfg] + [m["img"] for m in maps_cfg] + \
@@ -524,7 +561,7 @@ def main():
                 or (sub == "zdroje" and boxes and hl_mtime > os.path.getmtime(dst))
             if not stale:
                 continue
-            if sub == "zdroje" and boxes and draw_boxes(src, dst, boxes, os.path.join(VYREZY, key + ".jpg")):
+            if sub == "zdroje" and boxes and nakresli(kes, src, dst, boxes, os.path.join(VYREZY, key + ".jpg")):
                 copied += 1
                 continue
             kopiruj_obrazek(src, dst)
@@ -534,6 +571,7 @@ def main():
             if name.endswith(".jpg") and name not in published:
                 os.remove(os.path.join(dst_dir, name))
                 removed += 1
+    kes.uklid()
     print(f"{len(houses)} domů, {stats['owners']} držitelů, {stats['people']} obyvatel, {len(records)} zápisů, "
           f"{len(maps)} map, {len(village_events)} událostí obce; zkopírováno {copied} obrázků, odebráno {removed}; "
           f"přihlášení {'zapnuté' if gated else 'VYPNUTÉ (web je otevřený)'}")

@@ -46,11 +46,17 @@ class Projekt(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="dejiny_test_")
         self.root = os.path.join(self.tmp, "Horni-Lhota-12")
+        self._kes = os.environ.get("DEJINY_OBRAZKY_WEBU")   # export nesmí psát do skutečné keše (~/.cache)
+        os.environ["DEJINY_OBRAZKY_WEBU"] = os.path.join(self.tmp, "kes")
         p = subprocess.run([sys.executable, "-I", os.path.join(SKILL, "tools", "novy_projekt.py"), self.root],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def tearDown(self):
+        if self._kes is None:
+            os.environ.pop("DEJINY_OBRAZKY_WEBU", None)
+        else:
+            os.environ["DEJINY_OBRAZKY_WEBU"] = self._kes
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def path(self, *p):
@@ -1266,6 +1272,110 @@ class TestKopieObrazku(Projekt):
         self.kod(f"e.kopiruj_obrazek({self.src!r}, {self.dst!r})")
         self.assertFalse(os.path.islink(self.dst))
         self.assertEqual(self.obsah(self.dst), self.data_obr)
+
+
+@unittest.skipUnless(shutil.which("magick") or shutil.which("convert"), "bez ImageMagick")
+class TestKesRamecku(Projekt):
+    """Obrázky s rámečky z keše podle obsahu (kes_obrazku.py): výstup stejný jako bez keše, vadná položka se nevydá."""
+
+    def setUp(self):
+        super().setUp()
+        self.napln()
+        self.k = ZAZNAM["klic"]
+        m = shutil.which("magick") or shutil.which("convert")
+        for d, rozmer, barva in (("zdroje", "300x200", "plasma:"), ("vyrezy", "150x100", "xc:gray")):
+            cil = self.path(d, self.k + ".jpg")
+            p = subprocess.run([m, "-size", rozmer, "-seed", "7", barva, cil], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+        self.kes = os.environ["DEJINY_OBRAZKY_WEBU"]
+        self.dst = self.path("web", "public", "zdroje", self.k + ".jpg")
+
+    def export(self, kes=None):
+        if os.path.exists(self.dst):   # jinak keš podle mtime obrázek přeskočí a keš podle obsahu se nezkouší
+            os.remove(self.dst)
+        env = dict(os.environ, DEJINY_OBRAZKY_WEBU=kes or self.kes)
+        p = subprocess.run([sys.executable, "-I", "-X", "utf8", self.path("tools", "export_web.py")], cwd=self.root,
+                           env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(self.dst, "rb") as f:
+            return f.read(), p.stdout
+
+    def polozky(self, slozka=None):
+        slozka = slozka or self.kes
+        return sorted(j for j in os.listdir(slozka) if j.endswith(".kes")) if os.path.isdir(slozka) else []
+
+    def prepis_polozku(self, obsah):
+        import hashlib
+        j = self.polozky()[0]
+        with open(os.path.join(self.kes, j), "wb") as f:
+            f.write(f"dejiny-domu-kes 1 {j[:-4]} {hashlib.sha256(obsah).hexdigest()}\n".encode() + obsah)
+
+    def test_vystup_stejny_s_keši_i_bez(self):
+        bez, _ = self.export(kes="0")
+        self.assertEqual(self.polozky(), [])
+        a, _ = self.export()   # prázdná keš
+        self.assertEqual(a, bez)
+        self.assertEqual(len(self.polozky()), 1)
+        self.assertNotEqual(a, JPEG)   # rámeček se opravdu nakreslil
+        self.assertEqual(self.export()[0], a)   # plná keš
+
+    def test_bere_se_z_keše_a_vadna_se_nevyda(self):
+        a, _ = self.export()
+        self.prepis_polozku(b"B" * 100)   # platná hlavička, jiné bajty: důkaz, že se čte z keše
+        self.assertEqual(self.export()[0], b"B" * 100)
+        j = os.path.join(self.kes, self.polozky()[0])
+        with open(j, "r+b") as f:   # převrácený bajt v obsahu
+            f.seek(-1, 2)
+            f.write(b"C")
+        self.assertEqual(self.export()[0], a)
+        self.assertEqual(self.export()[0], a)   # opravená položka
+
+    def test_zmena_ramecku_nebo_zdroje_kresli_znovu(self):
+        a, _ = self.export()
+        self.zapis("zvyrazneni", self.k, {"boxes": [[0.2, 0.1, 0.9, 0.5]]})
+        b, _ = self.export()
+        self.assertNotEqual(b, a)
+        self.assertEqual(len(self.polozky()), 2)
+        self.assertEqual(b, self.export(kes="0")[0])
+
+    def test_vypnuta_a_zakazana_kes(self):
+        bez, _ = self.export(kes="0")
+        zakazana = self.path("web", "public", "kes")
+        c, out = self.export(kes=zakazana)
+        self.assertEqual(c, bez)
+        self.assertIn("POZOR: keš obrázků s rámečky (", out)
+        self.assertNotIn(self.k, out.split("POZOR: keš")[1].split("\n")[0])   # varování bez klíče obrázku
+        self.assertFalse(os.path.exists(zakazana))
+
+    def test_soubeh_prepsany_zdroj(self):
+        """Výřez přepsaný během kreslení: položka odpovídá bajtům, ze kterých je klíč, ne přepsanému souboru."""
+        src, small = self.path("zdroje", self.k + ".jpg"), self.path("vyrezy", self.k + ".jpg")
+        with open(src, "rb") as f:
+            puvodni = f.read()
+        jiny = os.path.join(self.tmp, "jiny.jpg")
+        p = subprocess.run([shutil.which("magick") or shutil.which("convert"), "-size", "300x200", "xc:blue", jiny],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        kod = f"""import os, sys, shutil; sys.path.insert(0, 'tools'); import export_web as e, kes_obrazku
+puvodni = e.draw_boxes
+def draw(s, d, b, m):
+    shutil.copy({jiny!r}, {src!r})   # někdo přepíše výřez uprostřed kreslení
+    return puvodni(s, d, b, m)
+e.draw_boxes = draw
+kes = kes_obrazku.Kes(({self.root!r},), e.magick_bin, "kod", env={{"DEJINY_OBRAZKY_WEBU": {self.kes!r}}})
+os.makedirs(os.path.dirname({self.dst!r}), exist_ok=True)
+print(e.nakresli(kes, {src!r}, {self.dst!r}, [[0.1, 0.1, 0.9, 0.5]], {small!r}))
+"""
+        p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c", kod], cwd=self.root, capture_output=True,
+                           text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(p.stdout.strip(), "True")
+        with open(self.dst, "rb") as f:
+            vystup = f.read()
+        with open(src, "wb") as f:   # vrátit původní zdroj: keš musí vydat obrázek z něj
+            f.write(puvodni)
+        self.assertEqual(self.export(kes="0")[0], vystup)
+        self.assertEqual(self.export()[0], vystup)
 
 
 @unittest.skipUnless(shutil.which("node"), "bez Node.js")

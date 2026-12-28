@@ -22,6 +22,15 @@ Náhled spouštěj na pozadí a uživateli pošli odkaz. **Port:** když je 4321
 skutečnou adresu vyčti z výstupu (`Preview server running at …`) a před odesláním odkazu ověř, že na ní je tento projekt
 (titulek stránky). Vzhled si ověř sám (snímek obrazovky přes prohlížeč, je-li k dispozici).
 
+**Keš obrázků s rámečky.** Kreslení rámečků do výřezů v plném rozlišení (`zdroje/` + `data/zvyrazneni.json`) je
+nejpomalejší část `npm run data` (u tisíců obrázků desítky minut). Hotové obrázky se proto ukládají mimo projekt do
+`~/.cache/dejiny-domu/obrazky-webu/` (Windows `%LOCALAPPDATA%\dejiny-domu\obrazky-webu`) pod klíčem podle obsahu
+(zdroj, výřez, rámečky, verze ImageMagick, kód kreslení) a příště se jen zkopírují; výsledek je bajtově stejný jako
+bez keše. Jinou složku nastaví proměnná `DEJINY_OBRAZKY_WEBU` (absolutní cesta), `DEJINY_OBRAZKY_WEBU=0` keš vypne.
+Složku uvnitř projektu nebo `web/` export odmítne; nezapisovatelná složka = varování a export bez keše. Nad 5 GB se
+mažou nejdéle nepoužité obrázky; celou keš lze kdykoli smazat (příští export je nakreslí znovu). Po aktualizaci
+knihoven obrázků (libjpeg) bez nové verze ImageMagick keš smaž – klíč takovou změnu nepozná.
+
 ## `data/web.json`
 ```json
 {
