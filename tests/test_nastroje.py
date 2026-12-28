@@ -1374,8 +1374,30 @@ print(e.nakresli(kes, {src!r}, {self.dst!r}, [[0.1, 0.1, 0.9, 0.5]], {small!r}))
             vystup = f.read()
         with open(src, "wb") as f:   # vrátit původní zdroj: keš musí vydat obrázek z něj
             f.write(puvodni)
+        self.assertEqual(len(self.polozky()), 1)
+        with open(os.path.join(self.kes, self.polozky()[0]), "rb") as f:   # uložená položka = nakreslený obrázek
+            self.assertEqual(f.read().partition(b"\n")[2], vystup)
         self.assertEqual(self.export(kes="0")[0], vystup)
         self.assertEqual(self.export()[0], vystup)
+
+    def test_bez_docasne_slozky_kresli_bez_kese(self):   # plný disk nebo sandbox bez TMPDIR: export nespadne
+        bez, _ = self.export(kes="0")
+        src, small = self.path("zdroje", self.k + ".jpg"), self.path("vyrezy", self.k + ".jpg")
+        kod = f"""import os, sys, tempfile; sys.path.insert(0, 'tools'); import export_web as e, kes_obrazku
+def nejde(*a, **k):
+    raise OSError(28, "No space left on device")
+tempfile.mkdtemp = nejde
+kes = kes_obrazku.Kes(({self.root!r},), e.magick_bin, "kod", env={{"DEJINY_OBRAZKY_WEBU": {self.kes!r}}})
+os.remove({self.dst!r})
+print(e.nakresli(kes, {src!r}, {self.dst!r}, [[0.1, 0.1, 0.9, 0.5]], {small!r}), kes.ziskej())
+"""
+        p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c", kod], cwd=self.root, capture_output=True,
+                           text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("POZOR: keš obrázků s rámečky (", p.stdout)
+        self.assertTrue(p.stdout.strip().endswith("True None"), p.stdout)
+        with open(self.dst, "rb") as f:
+            self.assertEqual(f.read(), bez)
 
 
 @unittest.skipUnless(shutil.which("node"), "bez Node.js")

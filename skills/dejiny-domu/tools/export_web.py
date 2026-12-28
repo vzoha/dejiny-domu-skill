@@ -211,12 +211,20 @@ def nakresli(kes, src, dst, boxes, small):
     klic = k.klic(b_src, b_small, boxes)
     if k.vydej(klic, dst):
         return True
-    tmp = tempfile.mkdtemp(prefix="dejiny-ramecky-")
+    try:
+        tmp = tempfile.mkdtemp(prefix="dejiny-ramecky-")
+    except OSError:
+        k.vypni("nemá kam dát dočasnou kopii obrázku")
+        return draw_boxes(src, dst, boxes, small)
     try:
         s, m, o = (os.path.join(tmp, j) for j in ("src.jpg", "small.jpg", "vystup.jpg"))   # .jpg: magick volí formát podle přípony
-        for cesta, data in ((s, b_src), (m, b_small)):
-            with open(cesta, "wb") as f:
-                f.write(data)
+        try:
+            for cesta, data in ((s, b_src), (m, b_small)):
+                with open(cesta, "wb") as f:
+                    f.write(data)
+        except OSError:   # plný disk dočasné složky: kreslit jako dřív, bez keše
+            k.vypni("nemá kam dát dočasnou kopii obrázku")
+            return draw_boxes(src, dst, boxes, small)
         if not draw_boxes(s, o, boxes, m):
             return False
         with open(o, "rb") as f:

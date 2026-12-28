@@ -41,17 +41,19 @@ def adresar(env, zakazane):
         return None, None
     if v and not os.path.isabs(v):
         return None, f"POZOR: {PROMENNA} není absolutní cesta – export běží bez keše obrázků s rámečky"
-    cesta = os.path.realpath(v or vychozi())
+    zadana = os.path.abspath(v or vychozi())
+    cesta = os.path.realpath(zadana)
     zakaz = {i for i in map(_identita, zakazane) if i}
-    p = cesta
-    while True:
-        if _identita(p) in zakaz:
-            return None, (f"POZOR: keš obrázků s rámečky ({cesta}) leží v projektu nebo ve výstupu webu – "
-                          f"export běží bez ní")
-        rodic = os.path.dirname(p)
-        if rodic == p:
-            return cesta, None
-        p = rodic
+    for p in (zadana, cesta):   # předkové zadané cesty i skutečné: symlink ven z public/ ani dovnitř neprojde
+        while True:
+            if _identita(p) in zakaz:
+                return None, (f"POZOR: keš obrázků s rámečky ({cesta}) leží v projektu nebo ve výstupu webu – "
+                              f"export běží bez ní")
+            rodic = os.path.dirname(p)
+            if rodic == p:
+                break
+            p = rodic
+    return cesta, None
 
 
 def klic(zdroj, vyrez, boxes, magick_verze, kod):
@@ -153,7 +155,7 @@ class Kes:
         self.zakazane, self.magick, self.kod = zakazane, magick, kod
         self.env = os.environ if env is None else env
         self.slozka = self.verze = None
-        self.zjisteno = self.pouzita = False
+        self.zjisteno = False
 
     def ziskej(self):
         """self, nebo None, když je keš vypnutá."""
@@ -175,14 +177,17 @@ class Kes:
         return klic(zdroj, vyrez, boxes, self.verze, self.kod)
 
     def vydej(self, k, dst):
-        self.pouzita = True
         return vydej(self.slozka, k, dst)
 
     def uloz(self, k, obsah):
         if not uloz(self.slozka, k, obsah):
-            print(f"POZOR: keš obrázků s rámečky ({self.slozka}) nejde zapsat – export běží bez ní")
-            self.slozka = None
+            self.vypni("nejde zapsat")
+
+    def vypni(self, proc):
+        """Keš pro zbytek běhu vypnutá, jedno varování (bez klíče obrázku)."""
+        print(f"POZOR: keš obrázků s rámečky ({self.slozka}) {proc} – export běží bez ní")
+        self.slozka = None
 
     def uklid(self):
-        if self.pouzita and self.slozka:
+        if self.slozka:   # jen když se keš v tomto běhu použila (složka se zjišťuje až u prvního kreslení)
             uklid(self.slozka)

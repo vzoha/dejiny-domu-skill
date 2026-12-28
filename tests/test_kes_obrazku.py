@@ -119,6 +119,18 @@ class KesTest(unittest.TestCase):
             self.assertIsNone(slozka, cesta)
             self.assertTrue(var.startswith("POZOR: keš obrázků s rámečky ("), var)
 
+    def test_adresar_symlink_ven_z_public(self):   # public/zdroje přesunutá jinam odkazem: keš pod ní je pořád v public/
+        proj = os.path.join(self.tmp, "proj")
+        os.makedirs(os.path.join(proj, "web", "public"))
+        jinde = os.path.join(self.tmp, "jiny-disk")
+        os.makedirs(jinde)
+        os.symlink(jinde, os.path.join(proj, "web", "public", "zdroje"))
+        slozka, var = K.adresar({K.PROMENNA: os.path.join(proj, "web", "public", "zdroje", "kes")}, [proj])
+        self.assertIsNone(slozka)
+        self.assertIn("leží v projektu", var)
+        self.assertEqual(K.adresar({K.PROMENNA: os.path.join(jinde, "kes")}, [proj])[0],
+                         os.path.realpath(os.path.join(jinde, "kes")))   # tatáž složka zadaná přímo je mimo projekt
+
     def test_adresar_jina_velikost_pismen(self):   # macOS: disk bez rozlišení velikosti písmen
         proj = os.path.join(self.tmp, "proj")
         os.makedirs(proj)
