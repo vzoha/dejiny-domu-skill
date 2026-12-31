@@ -117,32 +117,66 @@ def strip_comments(md):
 
 
 ODKAZ_NA_PRAMEN = re.compile(r"(?<!!)\[([^\]\n]+)\]\(((?:https?://|/zdroj/)[^)\s]+)\)")
+LIBOVOLNY_ODKAZ = re.compile(r"(?<!!)\[[^\]\n]+\]\([^)\s]+\)")
+POZNAMKA = re.compile(r"\[\^[^\]\n]+\]")
+ZKRATKA = re.compile(r"(?:^|[\s(„])(?:č|čp|r|s|sv|tzv|tj|např|resp|srov|viz|kat|inv|fol|str|pozn)\.$")
 
 
 def prameny_do_poznamek(md):
     """Odkaz na pramen (/zdroj/… nebo cizí web) za větou → číslo poznámky; prameny web sbalí na konec stránky.
 
     Jen odkaz za koncem věty nebo za jiným pramenem („… sousedů. [Zpravodaj](…)“, oddělovač „ · “ zmizí).
-    Odkaz uprostřed věty („podle [zápisu](…) z roku“) je součást textu a zůstane. Řádky poznámek ([^x]: …)
-    a nadpisy se nemění. **Proč:** zdroje stejně všude (příběhy, zajímavosti), text bez kartiček uprostřed řádku.
+    Odkaz uprostřed věty („podle [zápisu](…) z roku“) je součást textu a zůstane. Řetěz pramenů (s poznámkami
+    [^x] a „ · [odkaz]“) se rozhodne celý najednou: poznámkou se stane, jen když za ním věta nepokračuje – konec
+    odstavce, nebo nová věta velkým písmenem (i na dalším řádku). Řetěz, za kterým věta pokračuje („… vyhořela.
+    [Novák (2003)](…) píše, že…“, čárka, číslo), za zkratkou („č. [76](…)“), za dvojtečkou, jako položka výčtu
+    („1. [Kronika](…)“) nebo uprostřed věty, zůstane odkazy. Řádky poznámek ([^x]: …) a nadpisy se nemění.
+    **Proč:** zdroje stejně všude (příběhy, zajímavosti), text bez kartiček uprostřed řádku; pramen, který je
+    podmětem věty, nesmí z textu zmizet. Zkratky mimo seznam (MUDr., iniciála „J.“, „3. [ledna]“) se berou jako
+    konec věty.
     """
     fm = re.match(r"---\n.*?\n---\n", md, re.S)
     hlava, telo = (fm.group(0), md[fm.end():]) if fm else ("", md)
     poznamky = []
 
-    def radek(line):
+    def konec_retezu(line, e):
+        """Konec řetězu od e: přilehlé poznámky [^x], další prameny (hned nebo po mezeře) a „ · [jakýkoli odkaz]“."""
+        while True:
+            m = (POZNAMKA.match(line, e) or ODKAZ_NA_PRAMEN.match(line, e)
+                 or (line.startswith(" ", e) and ODKAZ_NA_PRAMEN.match(line, e + 1))
+                 or (line.startswith(" · ", e) and LIBOVOLNY_ODKAZ.match(line, e + 3)))
+            if not m:
+                return e
+            e = m.end()
+
+    def veta_skoncila(pred, za, dalsi):
+        if ZKRATKA.search(pred) or re.fullmatch(r"\s*(\d+|[a-z])[.)]", pred):
+            return False
+        if not za.strip():   # konec řádku: rozhodne další řádek stejně, jako by pokračoval na tomhle
+            za = " " + dalsi.lstrip(" \t>")
+            if not za.strip():   # prázdný řádek nebo konec textu: konec odstavce
+                return True
+        m = re.match(r" +(\S)", za)
+        return bool(m) and m.group(1).isupper()
+
+    def radek(line, dalsi):
         if re.match(r"\s*(#|\[\^|\|)", line):
             return line
-        hotovo, pos = "", 0
+        hotovo, pos, konec, prevest = "", 0, -1, False
         for m in ODKAZ_NA_PRAMEN.finditer(line):
             pred = (hotovo + line[pos:m.start()]).rstrip(" ·")
-            if not re.search(r"[.!?“”\")\]:]$", pred):   # uprostřed věty nebo na začátku řádku: zůstane odkazem
+            if m.start() >= konec:   # první pramen řetězu rozhodne za celý řetěz
+                konec = konec_retezu(line, m.end())
+                # uprostřed věty, za dvojtečkou nebo na začátku řádku: celý řetěz zůstane odkazy
+                prevest = bool(re.search(r"[.!?“”\")\]]$", pred)) and veta_skoncila(pred, line[konec:], dalsi)
+            if not prevest:
                 continue
             poznamky.append(f"[^pramen-{len(poznamky) + 1}]: [{m.group(1)}]({m.group(2)})")
             hotovo, pos = pred + f"[^pramen-{len(poznamky)}]", m.end()
         return hotovo + line[pos:]
 
-    telo = "\n".join(radek(l) for l in telo.split("\n"))
+    radky = telo.split("\n")
+    telo = "\n".join(radek(l, radky[i + 1] if i + 1 < len(radky) else "") for i, l in enumerate(radky))
     if not poznamky:
         return md
     return hlava + telo.rstrip("\n") + "\n\n" + "\n".join(poznamky) + "\n"
